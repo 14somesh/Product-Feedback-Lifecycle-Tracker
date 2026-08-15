@@ -1,48 +1,60 @@
 # Feedback Lifecycle Tracker
 
-A single-page UI that queries a live **Hermes Agent** pipeline for end-to-end product feedback management.
+A product feedback pipeline built on [Hermes Agent](https://github.com/HermesChatbot/hermes). Raw customer text is classified, routed to the right team, advanced through stages, and — once shipped — fans out to both Product and Dev via parallel subagents.
 
-## What it does
+## How it works
 
-Customer feedback enters the pipeline as raw text. The agent runs four skills in sequence:
+**Four skills drive everything:**
 
-| Skill | What it does |
+| Skill | Role |
 |---|---|
-| `triage` | Classifies the message as **bug**, **support request**, or **feature request** |
-| `log_item` | Writes the classified item to the agent's memory ledger and assigns it an ID |
+| `triage` | Classifies input as bug, support request, or feature request; assigns a team (Dev / Support / Product) |
+| `log_item` | Writes the classified item to `pipeline_ledger.json` and assigns an ID |
 | `advance` | Moves an item through stages: `new → in product review → in development → shipped` |
-| `feedback` | On `shipped`, spawns two parallel subagents — one routes feedback back to the **Product** team, the other to the **Dev** team |
+| `feedback` | On `shipped`, spawns two parallel subagents via `delegate_task` — one routes feedback to Product, one to Dev |
 
-Each item is also routed to the right team at triage time: **Dev** (bugs), **Support** (support requests), or **Product** (feature requests).
+**State:** `pipeline_ledger.json` is the single source of truth. The agent reads and writes it directly; nothing is held in memory between sessions.
 
-## Architecture
+**Data:** preloaded with a synthetic FlytBase hackathon dataset — 83+ issues, feature requests, meeting notes, tasks, and accounts.
+
+## UI
+
+`index.html` is a self-contained static page. It calls the Hermes API server over an OpenAI-compatible endpoint (`POST /v1/chat/completions` with `model: "hermes-agent"`). Every response is produced by the live agent; there is no hardcoded logic in the frontend.
+
+The tunnel URL is only valid while the local gateway is running. Closing the gateway takes the UI offline.
+
+## Setup
+
+**1. Configure Hermes API server**
+
+Add to `~/.hermes/.env`:
 
 ```
-Customer message
-      │
-      ▼
-  [triage skill]  ──→  classify + assign team
-      │
-  [log_item skill]  ──→  persist to agent memory
-      │
-  [advance skill]  ──→  stage transitions on demand
-      │
-  [feedback skill]  ──→  on "shipped": fan-out to Product + Dev subagents
+API_SERVER_ENABLED=true
+API_SERVER_KEY=your-key-here
+API_SERVER_CORS_ORIGINS=http://localhost:8080
 ```
 
-## The UI
+**2. Start the gateway**
 
-`index.html` is a self-contained static page. It calls the Hermes Agent API (exposed via ngrok tunnel) using the OpenAI-compatible `/v1/chat/completions` endpoint with `model: "hermes-agent"`.
+```sh
+hermes gateway
+```
 
-**Quick actions** on the page let you:**
-- List all tracked items as a table
-- Pull the full record and history for a specific item
-- Triage a new bug or feature request end-to-end in one shot
+**3. Expose via tunnel**
 
-## Running locally
+```sh
+ngrok http 5001   # or whatever port Hermes binds to
+```
 
-1. Start the Hermes Agent gateway and ngrok tunnel.
-2. Update `API` and `KEY` at the top of the `<script>` block in `index.html`.
-3. Open `index.html` in a browser — no build step needed.
+**4. Update the UI config**
 
-The status indicator turns green when the agent is reachable.
+In `index.html`, set `API` to your tunnel URL and `KEY` to match `API_SERVER_KEY`.
+
+**5. Serve the frontend**
+
+```sh
+python -m http.server 8080
+```
+
+Open `http://localhost:8080`.

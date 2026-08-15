@@ -3,84 +3,253 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Feedback Lifecycle Tracker — Live Agent Pipeline</title>
+<title>Feedback Lifecycle Tracker</title>
 <style>
-  :root{
-    --bg:#0b0d10; --panel:#14181d; --line:#242b33;
-    --txt:#e6edf3; --dim:#8b98a5; --accent:#4f9cf9; --ok:#3fb950;
+  :root {
+    --bg:      #09090b;
+    --surface: #111113;
+    --raised:  #17171b;
+    --border:  #1f1f27;
+    --bh:      #2c2c38;
+    --txt:     #e8e8ea;
+    --dim:     #62626c;
+    --muted:   #303039;
+    --accent:  #6366f1;
+    --aglow:   rgba(99,102,241,.18);
+    --err:     #e5534b;
+    --warn:    #b8892a;
   }
-  *{box-sizing:border-box}
-  body{
-    margin:0; background:var(--bg); color:var(--txt);
-    font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-    padding:32px 20px;
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--txt);
+    font: 14px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 44px 20px 72px;
+    -webkit-font-smoothing: antialiased;
   }
-  .wrap{max-width:860px;margin:0 auto}
-  h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
-  .sub{color:var(--dim);font-size:13px;margin-bottom:6px}
-  .status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--dim);margin-bottom:22px}
-  .dot{width:7px;height:7px;border-radius:50%;background:var(--dim)}
-  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
-  .dot.off{background:#f85149}
-  .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
-  textarea{
-    width:100%;background:#0e1216;color:var(--txt);border:1px solid var(--line);
-    border-radius:8px;padding:11px 13px;font:inherit;resize:vertical;min-height:78px;outline:none;
+
+  .wrap { max-width: 720px; margin: 0 auto; }
+
+  /* ── Header ── */
+  h1 {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -.04em;
+    line-height: 1;
+    margin-bottom: 4px;
   }
-  textarea:focus{border-color:var(--accent)}
-  .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-  button{
-    background:var(--accent);color:#04121f;border:0;border-radius:7px;
-    padding:9px 16px;font:600 14px/1 inherit;cursor:pointer;
+
+  .sub {
+    font-size: 13px;
+    color: var(--dim);
+    margin-bottom: 7px;
   }
-  button:disabled{opacity:.5;cursor:default}
-  button.ghost{background:transparent;color:var(--dim);border:1px solid var(--line);font-weight:500}
-  button.ghost:hover{color:var(--txt);border-color:var(--accent)}
-  .presets{margin:18px 0 8px;font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
-  #out{
-    margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;
-    padding:16px;white-space:pre-wrap;font:13px/1.6 ui-monospace,"Cascadia Code",Menlo,monospace;
-    min-height:90px;color:var(--txt);overflow-x:auto;
+
+  /* Status: small, below subtitle, not competing */
+  .srow {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 22px;
   }
-  .muted{color:var(--dim)}
-  .err{color:#f85149}
-  footer{margin-top:22px;font-size:12px;color:var(--dim);line-height:1.7}
-  code{background:#0e1216;padding:1px 5px;border-radius:4px;font-size:12px}
+
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+    transition: background 300ms ease, box-shadow 300ms ease;
+  }
+  .dot.on  { background: var(--accent); box-shadow: 0 0 0 2px var(--aglow); }
+  .dot.off { background: var(--err); }
+
+  .st {
+    font-size: 11px;
+    color: var(--dim);
+    letter-spacing: .015em;
+  }
+
+  /* ── Input card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    transition: border-color 150ms ease;
+  }
+  .card:focus-within { border-color: var(--bh); }
+
+  textarea {
+    width: 100%;
+    background: transparent;
+    color: var(--txt);
+    border: none;
+    outline: none;
+    font: 14px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    resize: none;
+    overflow: hidden;
+    display: block;
+  }
+  textarea::placeholder { color: var(--muted); }
+
+  .card-foot {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 9px;
+    margin-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── Primary button ── */
+  .btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 15px;
+    font: 600 12px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing: -.01em;
+    cursor: pointer;
+    transition: opacity 150ms ease, transform 150ms ease;
+  }
+  .btn:hover:not(:disabled) { opacity: .82; }
+  .btn:active:not(:disabled) { transform: scale(.97); }
+  .btn:disabled { opacity: .3; cursor: default; }
+
+  /* ── Quick-action pills ── */
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 14px;
+  }
+
+  .pill {
+    background: transparent;
+    color: var(--dim);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font: 11.5px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 150ms ease, border-color 150ms ease;
+  }
+  .pill:hover { color: var(--txt); border-color: var(--bh); }
+
+  /* ── Output panel ── */
+  #out {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    min-height: 108px;
+    font: 13.5px/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--txt);
+    overflow-x: auto;
+    position: relative;
+  }
+  #out.muted { color: var(--muted); font-style: italic; font-size: 13px; }
+  #out.warn  { color: var(--warn); font-size: 13px; }
+  #out.err   { color: var(--err);  font-size: 13px; white-space: pre-wrap; }
+
+  /* shimmer while loading */
+  #out.loading {
+    background: linear-gradient(90deg,
+      var(--surface) 0%, var(--raised) 50%, var(--surface) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s ease-in-out infinite;
+    color: transparent;
+    pointer-events: none;
+  }
+  @keyframes shimmer {
+    0%   { background-position:  100% 0; }
+    100% { background-position: -100% 0; }
+  }
+
+  /* rendered markdown — sans-serif base, monospace only for code */
+  #out p { margin: 0 0 6px; }
+  #out p:last-child { margin-bottom: 0; }
+
+  #out table {
+    border-collapse: collapse;
+    width: 100%;
+    font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    margin: 10px 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  #out th {
+    padding: 7px 14px;
+    text-align: left;
+    background: var(--raised);
+    color: var(--dim);
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    border-bottom: 1px solid var(--bh);
+  }
+  #out td {
+    padding: 7px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    color: var(--txt);
+  }
+  #out tr:last-child td { border-bottom: none; }
+  #out tr:hover td { background: rgba(255,255,255,.022); }
+
+  #out pre {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 13px;
+    overflow-x: auto;
+    margin: 8px 0;
+    font: 12px/1.6 ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+  }
+  #out code {
+    font: 12px ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+    background: var(--raised);
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+  #out pre code { background: none; padding: 0; }
+  #out strong   { color: var(--txt); font-weight: 600; }
 </style>
 </head>
 <body>
 <div class="wrap">
 
   <h1>Feedback Lifecycle Tracker</h1>
-  <div class="sub">Live queries against the Hermes agent pipeline — triage, routing, stage tracking, feedback fan-out.</div>
-  <div class="status"><span class="dot" id="dot"></span><span id="statusText">checking agent…</span></div>
+  <p class="sub">Live agent pipeline — triage, routing, stage tracking, feedback fan-out.</p>
+  <div class="srow">
+    <span class="dot" id="dot"></span>
+    <span class="st" id="statusText">connecting…</span>
+  </div>
 
-  <div class="box">
-    <textarea id="q" placeholder="Ask the pipeline anything — e.g. 'show me item-003' or paste new customer feedback to triage"></textarea>
-    <div class="row">
-      <button id="go">Ask the agent</button>
-      <button class="ghost" id="clear">Clear</button>
+  <div class="card">
+    <textarea id="q" placeholder="Ask the pipeline anything — e.g. 'show me item-003' or paste new customer feedback to triage" rows="3"></textarea>
+    <div class="card-foot">
+      <button class="btn" id="go">Ask the agent</button>
     </div>
   </div>
 
-  <div class="presets">Quick actions</div>
-  <div class="row">
-    <button class="ghost" data-p="List all items in the feedback pipeline memory with their id, type, team and stage. Show as a table.">All items</button>
-    <button class="ghost" data-p="Show me the full record and history for item-003.">Item-003 history</button>
-    <button class="ghost" data-p="Triage this new customer message using the triage skill, then log it with log_item: 'Live map view fails to update device position during an active mission'">Triage a bug</button>
-    <button class="ghost" data-p="Triage this new customer message using the triage skill, then log it with log_item: 'Can we get single sign-on support for enterprise accounts'">Triage a feature</button>
+  <div class="pills">
+    <button class="pill" data-p="List all items in the feedback pipeline memory with their id, type, team and stage. Show as a table.">All items</button>
+    <button class="pill" data-p="Show me the full record and history for item-003.">Item-003 history</button>
+    <button class="pill" data-p="Triage this new customer message using the triage skill, then log it with log_item: 'Live map view fails to update device position during an active mission'">Triage a bug</button>
+    <button class="pill" data-p="Triage this new customer message using the triage skill, then log it with log_item: 'Can we get single sign-on support for enterprise accounts'">Triage a feature</button>
   </div>
 
   <div id="out" class="muted">Responses appear here.</div>
 
-  <footer>
-    Frontend calls the Hermes Agent API over a tunnel. Every answer is produced by the
-    live agent running the <code>triage</code>, <code>log_item</code>, <code>advance</code>
-    and <code>feedback</code> skills against its own memory ledger.
-  </footer>
-
 </div>
-
 <script>
   // ---- CONFIG ----
   const API  = "https://ploy-carmaker-blob.ngrok-free.dev";
@@ -95,31 +264,93 @@
 
   const headers = {
     "Content-Type": "application/json",
-    "Authorization": "Bearer " + KEY,
-    "ngrok-skip-browser-warning": "1"
+    "Authorization": "Bearer " + KEY
   };
+
+  // ── Auto-resize textarea ──
+  function resize() {
+    qEl.style.height = 'auto';
+    qEl.style.height = qEl.scrollHeight + 'px';
+  }
+  qEl.addEventListener('input', resize);
+  resize();
+
+  // ── Markdown renderer ──
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function inline(s) {
+    return esc(s)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>');
+  }
+  function renderTable(rows) {
+    const data = rows.filter(r => !/^\|[\s\-:|]+\|$/.test(r.trim()));
+    let h = '<table>';
+    data.forEach((row, i) => {
+      const cells = row.split('|').slice(1,-1).map(c => c.trim());
+      const t = i === 0 ? 'th' : 'td';
+      h += '<tr>' + cells.map(c => `<${t}>${inline(c)}</${t}>`).join('') + '</tr>';
+    });
+    return h + '</table>';
+  }
+  function renderMarkdown(md) {
+    const lines = md.split('\n');
+    let h = '', i = 0;
+    while (i < lines.length) {
+      const ln = lines[i];
+      if (/^```/.test(ln)) {
+        let code = ''; i++;
+        while (i < lines.length && !/^```/.test(lines[i])) { code += lines[i] + '\n'; i++; }
+        h += `<pre><code>${esc(code.trimEnd())}</code></pre>`; i++; continue;
+      }
+      if (ln.startsWith('|')) {
+        const tbl = [];
+        while (i < lines.length && lines[i].startsWith('|')) { tbl.push(lines[i]); i++; }
+        h += renderTable(tbl); continue;
+      }
+      if (ln.trim() === '') { h += '<br>'; i++; continue; }
+      h += `<p>${inline(ln)}</p>`; i++;
+    }
+    return h;
+  }
+  // ──────────────────────
+
+  function warn(msg) {
+    out.className = "warn";
+    out.textContent = msg;
+  }
 
   async function health(){
     try{
-      const r = await fetch(API + "/health", { headers:{"ngrok-skip-browser-warning":"1"} });
-      const j = await r.json();
-      if(j.status === "ok"){
-        dot.className = "dot on";
-        st.textContent = "agent online — " + (j.platform||"hermes-agent") + " v" + (j.version||"");
-        return;
-      }
-      throw new Error("bad status");
+      const r = await fetch(API + "/v1/chat/completions", {
+        method:"POST",
+        headers,
+        body: JSON.stringify({
+          model:"hermes-agent",
+          messages:[{role:"user", content:"ping"}]
+        })
+      });
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      dot.className = "dot on";
+      st.textContent = "agent online";
     }catch(e){
       dot.className = "dot off";
-      st.textContent = "agent unreachable (is the gateway + tunnel running?)";
+      st.textContent = "agent unreachable";
     }
   }
 
   async function ask(text){
-    if(!text.trim()) return;
+    const t = text.trim();
+    if (!t)           { warn("Enter a question"); return; }
+    if (t.length < 3) { warn("Too short — ask a full question"); return; }
+    if (/^\d+$/.test(t) || /^[a-z]+$/i.test(t) || /^[a-z]+\s+\d+$/i.test(t)) {
+      warn("Try a full question, e.g. 'show me item-030' or 'list all bug items'");
+      return;
+    }
     go.disabled = true;
-    out.className = "muted";
-    out.textContent = "Agent is working…";
+    out.className = "loading";
+    out.innerHTML = '';
     try{
       const res = await fetch(API + "/v1/chat/completions", {
         method:"POST",
@@ -136,7 +367,7 @@
       const data = await res.json();
       const msg = data?.choices?.[0]?.message?.content ?? JSON.stringify(data, null, 2);
       out.className = "";
-      out.textContent = msg;
+      out.innerHTML = renderMarkdown(msg);
     }catch(err){
       out.className = "err";
       out.textContent = "Error: " + err.message +
@@ -147,11 +378,10 @@
   }
 
   go.onclick = () => ask(qEl.value);
-  document.getElementById('clear').onclick = () => { qEl.value=""; out.textContent="Responses appear here."; out.className="muted"; };
-  document.querySelectorAll('[data-p]').forEach(b=>{
-    b.onclick = () => { qEl.value = b.dataset.p; ask(b.dataset.p); };
+  document.querySelectorAll('[data-p]').forEach(b => {
+    b.onclick = () => { qEl.value = b.dataset.p; resize(); ask(b.dataset.p); };
   });
-  qEl.addEventListener('keydown', e=>{
+  qEl.addEventListener('keydown', e => {
     if((e.metaKey||e.ctrlKey) && e.key==="Enter") ask(qEl.value);
   });
 
