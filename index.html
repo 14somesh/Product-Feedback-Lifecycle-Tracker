@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Feedback Lifecycle Tracker — Live Agent Pipeline</title>
+<style>
+  :root{
+    --bg:#0b0d10; --panel:#14181d; --line:#242b33;
+    --txt:#e6edf3; --dim:#8b98a5; --accent:#4f9cf9; --ok:#3fb950;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--txt);
+    font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    padding:32px 20px;
+  }
+  .wrap{max-width:860px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:6px}
+  .status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--dim);margin-bottom:22px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--dim)}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .dot.off{background:#f85149}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+  textarea{
+    width:100%;background:#0e1216;color:var(--txt);border:1px solid var(--line);
+    border-radius:8px;padding:11px 13px;font:inherit;resize:vertical;min-height:78px;outline:none;
+  }
+  textarea:focus{border-color:var(--accent)}
+  .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  button{
+    background:var(--accent);color:#04121f;border:0;border-radius:7px;
+    padding:9px 16px;font:600 14px/1 inherit;cursor:pointer;
+  }
+  button:disabled{opacity:.5;cursor:default}
+  button.ghost{background:transparent;color:var(--dim);border:1px solid var(--line);font-weight:500}
+  button.ghost:hover{color:var(--txt);border-color:var(--accent)}
+  .presets{margin:18px 0 8px;font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+  #out{
+    margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:16px;white-space:pre-wrap;font:13px/1.6 ui-monospace,"Cascadia Code",Menlo,monospace;
+    min-height:90px;color:var(--txt);overflow-x:auto;
+  }
+  .muted{color:var(--dim)}
+  .err{color:#f85149}
+  footer{margin-top:22px;font-size:12px;color:var(--dim);line-height:1.7}
+  code{background:#0e1216;padding:1px 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Feedback Lifecycle Tracker</h1>
+  <div class="sub">Live queries against the Hermes agent pipeline — triage, routing, stage tracking, feedback fan-out.</div>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">checking agent…</span></div>
+
+  <div class="box">
+    <textarea id="q" placeholder="Ask the pipeline anything — e.g. 'show me item-003' or paste new customer feedback to triage"></textarea>
+    <div class="row">
+      <button id="go">Ask the agent</button>
+      <button class="ghost" id="clear">Clear</button>
+    </div>
+  </div>
+
+  <div class="presets">Quick actions</div>
+  <div class="row">
+    <button class="ghost" data-p="List all items in the feedback pipeline memory with their id, type, team and stage. Show as a table.">All items</button>
+    <button class="ghost" data-p="Show me the full record and history for item-003.">Item-003 history</button>
+    <button class="ghost" data-p="Triage this new customer message using the triage skill, then log it with log_item: 'Live map view fails to update device position during an active mission'">Triage a bug</button>
+    <button class="ghost" data-p="Triage this new customer message using the triage skill, then log it with log_item: 'Can we get single sign-on support for enterprise accounts'">Triage a feature</button>
+  </div>
+
+  <div id="out" class="muted">Responses appear here.</div>
+
+  <footer>
+    Frontend calls the Hermes Agent API over a tunnel. Every answer is produced by the
+    live agent running the <code>triage</code>, <code>log_item</code>, <code>advance</code>
+    and <code>feedback</code> skills against its own memory ledger.
+  </footer>
+
+</div>
+
+<script>
+  // ---- CONFIG ----
+  const API  = "https://ploy-carmaker-blob.ngrok-free.dev";
+  const KEY  = "flytbase-demo-2026";
+  // ----------------
+
+  const out = document.getElementById('out');
+  const qEl = document.getElementById('q');
+  const go  = document.getElementById('go');
+  const dot = document.getElementById('dot');
+  const st  = document.getElementById('statusText');
+
+  const headers = {
+    "Content-Type": "application/json",
+    "Authorization": "Bearer " + KEY,
+    "ngrok-skip-browser-warning": "1"
+  };
+
+  async function health(){
+    try{
+      const r = await fetch(API + "/health", { headers:{"ngrok-skip-browser-warning":"1"} });
+      const j = await r.json();
+      if(j.status === "ok"){
+        dot.className = "dot on";
+        st.textContent = "agent online — " + (j.platform||"hermes-agent") + " v" + (j.version||"");
+        return;
+      }
+      throw new Error("bad status");
+    }catch(e){
+      dot.className = "dot off";
+      st.textContent = "agent unreachable (is the gateway + tunnel running?)";
+    }
+  }
+
+  async function ask(text){
+    if(!text.trim()) return;
+    go.disabled = true;
+    out.className = "muted";
+    out.textContent = "Agent is working…";
+    try{
+      const res = await fetch(API + "/v1/chat/completions", {
+        method:"POST",
+        headers,
+        body: JSON.stringify({
+          model:"hermes-agent",
+          messages:[{role:"user", content:text}]
+        })
+      });
+      if(!res.ok){
+        const t = await res.text();
+        throw new Error("HTTP " + res.status + " — " + t.slice(0,300));
+      }
+      const data = await res.json();
+      const msg = data?.choices?.[0]?.message?.content ?? JSON.stringify(data, null, 2);
+      out.className = "";
+      out.textContent = msg;
+    }catch(err){
+      out.className = "err";
+      out.textContent = "Error: " + err.message +
+        "\n\nCheck: gateway running, ngrok running, and CORS allows this page's origin.";
+    }finally{
+      go.disabled = false;
+    }
+  }
+
+  go.onclick = () => ask(qEl.value);
+  document.getElementById('clear').onclick = () => { qEl.value=""; out.textContent="Responses appear here."; out.className="muted"; };
+  document.querySelectorAll('[data-p]').forEach(b=>{
+    b.onclick = () => { qEl.value = b.dataset.p; ask(b.dataset.p); };
+  });
+  qEl.addEventListener('keydown', e=>{
+    if((e.metaKey||e.ctrlKey) && e.key==="Enter") ask(qEl.value);
+  });
+
+  health();
+</script>
+</body>
+</html>
